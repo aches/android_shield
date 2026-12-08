@@ -2,6 +2,27 @@
 
 版本：0.1.0 研发预览
 
+## 2026-12-08 多 OEM 云真机兼容矩阵验收（覆盖五大厂商、Android 10–17）
+
+- **测试对象**：与当日 32 位验证同源的完整加固样本包（`com.appshield.sample`，含 4 路多态字符串加密、Stage A/B + 认证快路径、四 ABI `libappshield_vm.so` 与方法级 VM `CoreAlgorithm#fingerprint(II)I`）及换签篡改包（Stage A）、同签同长度 1-bit 篡改包（Stage B）。
+- **云真机实测结果（6 台有效机型全部 PASS，零崩溃、零误拒；另 1 台 Android 12 节点因云平台代理 120s HTTP 读取超时跳过）**：
+  - **小米 / Redmi（HyperOS，Android 16 / API 36）**：首启 + VM `335263212` / 反射 / Intern 通过；强杀后认证快路径冷重启通过；换签包（Stage A）与同签 1-bit 篡改包（Stage B）均安装成功并在启动后立即拦截退出回桌面。
+  - **小米（HyperOS，Android 17 / API 37）**：首启 + VM `335263212` / 反射 / Intern 通过；认证快路径冷重启通过；同签 1-bit 篡改包（Stage B）启动即拦截退出回桌面。
+  - **OPPO（ColorOS，Android 16 / API 36）**：首启 + VM `335263212` / 反射 / Intern 通过；认证快路径冷重启通过；换签包（Stage A）启动即拦截退出。
+  - **荣耀（MagicOS，Android 16 / API 36）**：首启 + VM `335263212` / 反射 / Intern 通过；认证快路径冷重启通过；换签包（Stage A）启动即拦截退出回桌面。
+  - **vivo / iQOO（OriginOS，Android 15 / API 35）**：首启 + VM `335263212` / 反射 / Intern 通过；认证快路径冷重启通过；换签包（Stage A）启动即拦截退出回桌面。
+  - **华为（EMUI，Android 10 / API 29）**：安装启动、认证快路径冷重启 + VM `335263212` / 反射 / Intern 通过；换签包（Stage A）启动即拦截退出回桌面。
+- 全部测试包与云真机租用会话均已卸载与释放；结合本地 Android 13（64 位 + 32 位完整 APK）实机验证，当前已完成小米/Redmi、OPPO、荣耀、vivo、华为五大主流厂商及 Android 10 / 13 / 15 / 16 / 17 实机兼容闭环。
+
+## 2026-12-08 32 位完整 APK 实机验收与云真机矩阵自动化脚本
+
+- **云真机 / 本地多设备自动化验证工具（`tools/verify_device_matrix.py`）**：零第三方依赖 Python 工具，支持 `prepare`（基于已加固 APK 与测试签名自动生成换签、Stage A 改长度、Stage B 同长度翻 1 bit 三组已对齐并 v2/v3 签名的篡改包）与 `run`（支持单机/多台 ADB 或云真机隧道批量串行测试、可选 `--abi` 强制 ABI、可选 `--redact` 脱敏输出），每台设备自动覆盖 7 项检查并输出 `matrix-report.json` 与 `matrix-report.md`。
+- **32 位完整 APK（`armeabi-v7a`）真机全链路验收（Android 13 / API 33，4 KB，7/7 全通过）**：
+  - 以 `--abi armeabi-v7a` 流式安装含四 ABI `libappshield_vm.so`、4 路多态字符串加密、Stage A/B 认证快路径与方法级 VM（`CoreAlgorithm#fingerprint(II)I`）的完整加固包，确认 `primaryCpuAbi = armeabi-v7a` 且机内 APK SHA-256 严格匹配。
+  - **首启与 32 位 VM**：冷启动 `267 ms`，进程稳定存活无崩溃，UI 核对 `VM fingerprint: 335263212`、`Intern: true` 与反射字段全部一致。
+  - **认证快路径与覆盖升级**：连续 3 轮快路径冷启动 `213 / 194 / 214 ms`（p50 = **`213 ms`**，0 崩溃）；同证书 `-r` 覆盖升级保留 `uid` 与首装时间，冷启动 `232 ms` 无崩溃。
+  - **三组篡改阻断（3/3 拦截、零品牌泄漏）**：换签包与 Stage A 改长度包均在 `RuntimeInitProvider0.onCreate` 抛出中性 `SecurityException: Verification failed (2)` 退出；Stage B 同长度 1 bit 篡改包在 `MainActivity.onCreate` 二级生命周期门禁处抛出中性 `SecurityException: Verification failed (2)` 退出，进程终止且崩溃日志无 `"AppShield"` 字样。测试包已自动卸载清理。
+
 ## 2026-12-08 Walle 多渠道写入接入桌面 UI / CLI 与端到端验证
 
 - **桌面引擎与报告接入**：`ProjectSettings` 新增可选 `channels` 配置（兼容旧版 `project.json`）；`ShieldEngine.build()` 在 v2/v3 签名与主包完整性核验通过后，按配置批量生成 `artifacts/channels/app-<n>-<channel>.apk`，逐包校验回读渠道、16 KB `zipalign`、`apksigner verify`（证书 SHA-256 严格一致）及完整性清单，并在 `report.json` 记录 `walleChannels` 与 `WALLE_CHANNELS: PASS`；另新增 `ShieldEngine.writeChannels(...)` 支持对已有签名 APK 直接批量打渠道。
