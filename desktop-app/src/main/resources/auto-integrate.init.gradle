@@ -1,0 +1,51 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+def manifestPath = gradle.startParameter.projectProperties['appshield.workspaceFile']
+if (!manifestPath) return
+def workspace = new JsonSlurper().parse(new File(manifestPath))
+def records = []
+
+gradle.settingsEvaluated { settings ->
+    if (settings.settingsDir.canonicalPath != new File(workspace.projectDirectory).canonicalPath) return
+    workspace.projectDirectories.each { entry ->
+        def descriptor = settings.findProject(entry.path)
+        if (descriptor) descriptor.projectDir = new File(entry.copy).canonicalFile
+    }
+}
+
+gradle.beforeProject { project ->
+    if (project.rootDir.canonicalPath != new File(workspace.projectDirectory).canonicalPath) return
+    def target = workspace.modules.find { it.path == project.path }
+    if (!target) return
+    if (!target.alreadyApplied) {
+        // A Gradle-managed buildscript classloader is required for task fingerprinting and ASM workers.
+        project.buildscript.dependencies.add('classpath', project.files(workspace.pluginClasspath.collect { it.path }))
+    }
+    ['com.android.application', 'com.android.library'].each { androidId ->
+        project.pluginManager.withPlugin(androidId) {
+            if (!target.alreadyApplied) {
+                project.pluginManager.apply('com.appshield.android')
+            }
+            // No project repository changes, and no local-AAR dependency in a library's AAR packaging.
+            project.configurations.configureEach { configuration ->
+                configuration.withDependencies { dependencies ->
+                    dependencies.removeAll { it.group == 'com.appshield' && it.name == 'shield-runtime' }
+                }
+            }
+            def application = project.path == workspace.applicationModule
+            project.dependencies.add(application ? 'implementation' : 'compileOnly', project.files(application ? workspace.runtime : workspace.runtimeClasses))
+            project.afterEvaluate {
+                if (!project.plugins.hasPlugin('com.appshield.android') && !project.extensions.findByName('appShield')) {
+                    throw new GradleException('AppShield integration failed: ' + project.path)
+                }
+                records << [path: project.path, variant: target.variant, plugin: target.alreadyApplied ? 'EXISTING' : 'AUTOMATIC',
+                    runtime: application ? 'BUNDLED_AAR' : 'COMPILE_ONLY_CLASSES', directory: project.projectDir.absolutePath]
+                def result = new File(workspace.integrationResult)
+                result.parentFile.mkdirs()
+                result.setText(JsonOutput.prettyPrint(JsonOutput.toJson([schemaVersion: 1, modules: records])), 'UTF-8')
+                project.logger.lifecycle('AppShield automatically integrated workspace module ' + project.path)
+            }
+        }
+    }
+}

@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider android:name="com.appshield.runtime.ShieldStartupProvider"
+            android:authorities="${applicationId}.appshield.startup"
+            android:exported="false" android:initOrder="2147483647" />
+    </application>
+</manifest>

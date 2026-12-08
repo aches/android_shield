@@ -1,0 +1,32 @@
+.gradle/
+.kotlin/
+.tools/
+**/build/
+**/.cxx/
+local.properties
+**/local.properties
+.idea/
+*.iml
+.DS_Store
+*.jks
+*.keystore
+*.p12
+*.pfx
+jobs/
+.appshield-build.lock
+out/
+__pycache__/
+
+# Mobile sample / business app code and packaged binaries (excluded from public repo)
+samples/android/
+*.apk
+*.aab
+*.aar
+*.idsig
+*.dmg
+*.msi
+
+# Internal working logs & scratchpads
+findings.md
+progress.md
+task_plan.md

@@ -1,0 +1,78 @@
+import groovy.json.JsonOutput
+
+// Inspection uses the selected build's own AGP classloader and does not apply AppShield.
+gradle.projectsEvaluated {
+    def outputPath = gradle.startParameter.projectProperties['appshield.inspectFile']
+    def selectedPath = gradle.startParameter.projectProperties['appshield.inspectModule'] ?: ':app'
+    if (!outputPath) return // Init scripts also run in included builds without the root inspection properties.
+    rootProject.tasks.register('appShieldInspectProject') {
+        doLast {
+            def modules = []
+            rootProject.allprojects.each { project ->
+                def application = project.plugins.findPlugin('com.android.application')
+                def library = project.plugins.findPlugin('com.android.library')
+                def androidPlugin = application ?: library
+                if (androidPlugin) {
+                    def loader = androidPlugin.class.classLoader
+                    def agp = loader.loadClass('com.android.Version').getField('ANDROID_GRADLE_PLUGIN_VERSION').get(null).toString()
+                    def android = project.extensions.getByName('android')
+                    def kotlinPlugin = project.plugins.findPlugin('org.jetbrains.kotlin.android')
+                    def kotlin = 'not-applied'
+                    if (kotlinPlugin) {
+                        try { kotlin = kotlinPlugin.class.getMethod('getPluginVersion').invoke(kotlinPlugin).toString() }
+                        catch (ReflectiveOperationException ignored) { kotlin = 'unknown' }
+                    }
+                    def r8 = 'unknown'
+                    try { r8 = loader.loadClass('com.android.tools.r8.Version').getMethod('getVersionString').invoke(null).toString() }
+                    catch (ReflectiveOperationException ignored) { }
+                    def variants = []
+                    def warnings = []
+                    try {
+                        def collection = application ? android.applicationVariants : android.libraryVariants
+                        collection.each { variant ->
+                            variants << [name: variant.name, buildType: variant.buildType.name,
+                                applicationId: application ? variant.applicationId : null,
+                                minSdk: variant.mergedFlavor.minSdkVersion?.apiLevel,
+                                debuggable: variant.buildType.debuggable,
+                                flavors: variant.productFlavors.collect { [dimension: it.dimension, name: it.name] }]
+                        }
+                    } catch (Exception error) { warnings << ('Variant inspection unavailable: ' + error.class.simpleName) }
+                    modules << [path: project.path, type: application ? 'APPLICATION' : 'LIBRARY',
+                        compileSdk: android.compileSdkVersion, namespace: android.namespace,
+                        agp: agp, kotlin: kotlin, r8: r8, variants: variants, inspectionWarnings: warnings,
+                        appShieldApplied: project.plugins.hasPlugin('com.appshield.android')]
+                }
+            }
+            def selected = modules.find { it.path == selectedPath }
+            if (!selected) throw new GradleException('Selected Android module not found: ' + selectedPath)
+            def projects = rootProject.allprojects.collect { project ->
+                [path: project.path, directory: project.projectDir.absolutePath, buildDirectory: project.buildDir.absolutePath]
+            }
+            def externalInputs = []
+            rootProject.allprojects.each { project ->
+                def android = project.extensions.findByName('android')
+                if (android) {
+                    android.sourceSets.each { source ->
+                        [source.java, source.resources, source.res, source.assets, source.jniLibs, source.aidl, source.renderscript, source.shaders].each { directories ->
+                            directories.srcDirs.findAll { it.isDirectory() }.each { externalInputs << it.absolutePath }
+                        }
+                        if (source.manifest.srcFile.isFile()) externalInputs << source.manifest.srcFile.parentFile.absolutePath
+                    }
+                    [android.externalNativeBuild.cmake.path, android.externalNativeBuild.ndkBuild.path].findAll { it?.isFile() }.each {
+                        externalInputs << it.parentFile.absolutePath
+                    }
+                }
+            }
+            def profile = [schemaVersion: 1, projectDirectory: rootProject.projectDir.absolutePath,
+                projects: projects, includedBuilds: gradle.includedBuilds.collect { it.projectDir.absolutePath },
+                externalInputs: externalInputs.unique(),
+                selectedModule: selectedPath, modules: modules,
+                toolchain: [gradle: gradle.gradleVersion, agp: selected.agp, kotlin: selected.kotlin,
+                    r8: selected.r8, jdk: System.getProperty('java.version'), javaHome: System.getProperty('java.home')]]
+            def output = new File(outputPath)
+            output.parentFile.mkdirs()
+            output.setText(JsonOutput.prettyPrint(JsonOutput.toJson(profile)), 'UTF-8')
+            logger.lifecycle('AppShield inspected original project: ' + output.absolutePath)
+        }
+    }
+}

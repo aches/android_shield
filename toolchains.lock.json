@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "status": "LOCAL_MACOS_ARM64_VERIFIED",
+  "verifiedOn": "2026-11-08",
+  "host": {
+    "os": "Darwin",
+    "osVersion": "26.5",
+    "architecture": "arm64"
+  },
+  "versions": {
+    "gradle": "8.13",
+    "agp": "8.11.1",
+    "kotlin": "2.2.21",
+    "composeDesktop": "1.9.3",
+    "androidPlatform": "36",
+    "buildTools": "35.0.0",
+    "ndk": "28.2.13676358",
+    "cmake": "3.22.1",
+    "androidJdk": "Temurin 17.0.13+11",
+    "desktopJdk": "Oracle 21.0.1+12-LTS-29",
+    "pluginKotlinCompiler": "1.9.22",
+    "pluginLanguageApi": "1.6",
+    "pluginJvmTarget": "11",
+    "runtimeCompilerJdk": "17"
+  },
+  "artifacts": [
+    {
+      "name": "gradle-8.13-bin.zip",
+      "sha256": "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78",
+      "source": "services.gradle.org"
+    },
+    {
+      "name": "platform-36_r02.zip",
+      "sha256": "37607369a28c5b640b3a7998868d45898ebcb777565a0e85f9acf36f29631d2e",
+      "source": "Google Android SDK repository / redirector.gvt1.com"
+    },
+    {
+      "name": "build-tools_r35_macosx.zip",
+      "sha256": "530cdbd1ec315e1477624d7ed2f0f2962108d69f36eddba5894cef9ea2cedb48",
+      "source": "Google Android SDK repository / redirector.gvt1.com"
+    },
+    {
+      "name": "android-ndk-r28c-darwin.zip",
+      "sha256": "0d4599e8bbf1a1668a0d51a541729b2246360f350018a2081d0b302dbb594f2a",
+      "source": "Google Android SDK repository / redirector.gvt1.com"
+    }
+  ],
+  "pendingHostVerification": [
+    "Windows x64",
+    "macOS x64"
+  ],
+  "scope": "APPSHIELD_BUILD_TOOLCHAIN",
+  "targetProjectPolicy": {
+    "gradle": "PROJECT_WRAPPER",
+    "agpProtectionApiFamily": "7.3–8.x",
+    "jdk": "MATCH_PROJECT_GRADLE",
+    "ambiguousLocalGradle": "REQUIRE_EXPLICIT_SELECTION"
+  },
+  "verifiedProjectToolchains": [
+    {
+      "gradle": "7.4",
+      "agp": "7.3.1",
+      "jdk": "17.0.13",
+      "kotlinBuildScript": true,
+      "r8AndStringTransform": true,
+      "signedDesktopPipeline": false,
+      "verifiedOn": "2026-11-09"
+    },
+    {
+      "gradle": "7.6.3",
+      "agp": "7.3.1",
+      "jdk": "17.0.13",
+      "kotlinBuildScript": true,
+      "r8AndStringTransform": true,
+      "signedDesktopPipeline": true,
+      "verifiedOn": "2026-11-09"
+    },
+    {
+      "gradle": "8.2.1",
+      "agp": "8.2.1",
+      "jdk": "17.0.13",
+      "kotlinBuildScript": true,
+      "r8AndStringTransform": true,
+      "signedDesktopPipeline": true,
+      "verifiedOn": "2026-11-09"
+    },
+    {
+      "gradle": "8.13",
+      "agp": "8.11.1",
+      "jdk": "17.0.13",
+      "kotlinBuildScript": true,
+      "r8AndStringTransform": true,
+      "signedDesktopPipeline": true,
+      "verifiedOn": "2026-11-09"
+    },
+    {
+      "gradle": "8.14.2",
+      "agp": "8.11.1",
+      "jdk": "17.0.13",
+      "kotlinBuildScript": true,
+      "r8AndStringTransform": true,
+      "signedDesktopPipeline": true,
+      "verifiedOn": "2026-11-09"
+    }
+  ]
+}
